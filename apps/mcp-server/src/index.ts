@@ -42,7 +42,7 @@ const CONFIG = {
     dimensions: parseInt(process.env.EMBEDDING_DIMENSIONS || '384'),
   },
   embeddings: {
-    provider: (process.env.EMBEDDINGS_PROVIDER || 'mock') as 'openai' | 'jina' | 'mock',
+    provider: (process.env.EMBEDDINGS_PROVIDER || 'openai') as 'openai' | 'jina' | 'transformers',
     model: process.env.EMBEDDINGS_MODEL,
     apiKey: process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || process.env.JINA_API_KEY,
   },
@@ -302,12 +302,11 @@ async function main() {
 
   // Validate configuration
   console.error('[MCP] Validating configuration...');
-  if (CONFIG.embeddings.provider !== 'mock' && !CONFIG.embeddings.apiKey) {
+  if (CONFIG.embeddings.provider !== 'transformers' && !CONFIG.embeddings.apiKey) {
     const providerName = CONFIG.embeddings.provider.toUpperCase();
     const envVarName = CONFIG.embeddings.provider === 'openai' ? 'OPENAI_API_KEY' : 'JINA_API_KEY';
     console.error(`[MCP] ERROR: ${providerName} provider requires an API key.`);
     console.error(`[MCP] Please set the ${envVarName} or EMBEDDINGS_API_KEY environment variable.`);
-    console.error(`[MCP] Alternatively, set EMBEDDINGS_PROVIDER=mock to use mock embeddings for testing.`);
     process.exit(1);
   }
 
