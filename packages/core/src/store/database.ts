@@ -183,9 +183,32 @@ export class DocStore {
   }
 
   /**
+   * Sanitize FTS5 query to avoid syntax errors
+   * FTS5 has special characters that need escaping: " * ( )
+   */
+  private sanitizeFTSQuery(query: string): string {
+    // Remove or escape FTS5 special characters
+    // Strategy: wrap the entire query in double quotes for phrase search
+    // and escape any double quotes within the query
+    const sanitized = query
+      .replace(/"/g, '""') // Escape double quotes
+      .trim();
+    
+    // If the query is empty after sanitization, return a wildcard
+    if (!sanitized) {
+      return '*';
+    }
+    
+    // Wrap in quotes for phrase search (more forgiving of special chars)
+    return `"${sanitized}"`;
+  }
+
+  /**
    * Full-text search using FTS5 (BM25)
    */
   searchFTS(query: string, k: number): Array<{ chunk_id: number; rank: number }> {
+    const sanitizedQuery = this.sanitizeFTSQuery(query);
+    
     const stmt = this.db.prepare(`
       SELECT
         rowid as chunk_id,
@@ -196,8 +219,15 @@ export class DocStore {
       LIMIT ?
     `);
 
-    const results = stmt.all(query, k) as Array<{ chunk_id: number; rank: number }>;
-    return results;
+    try {
+      const results = stmt.all(sanitizedQuery, k) as Array<{ chunk_id: number; rank: number }>;
+      return results;
+    } catch (error) {
+      console.error('[DB] FTS search error:', error);
+      console.error('[DB] Query:', query, '-> Sanitized:', sanitizedQuery);
+      // Return empty results on error rather than crashing
+      return [];
+    }
   }
 
   /**
