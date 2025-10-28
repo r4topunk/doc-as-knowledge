@@ -17,7 +17,11 @@ A local-first, production-grade "docs-as-agent" service with RAG (Retrieval-Augm
 ```
 ┌─────────────────────────────────────────────────┐
 │  MCP Server (stdio transport)                   │
-│  Tools: rag.answer, rag.search, graph.neighbors │
+│  Tools: ask.answer, rag.answer, rag.search,    │
+│         graph.neighbors, memory.*               │
+├─────────────────────────────────────────────────┤
+│  Agent Package (AI SDK v5)                     │
+│  └─ Docs Specialist Agent with tools           │
 ├─────────────────────────────────────────────────┤
 │  Core Package                                   │
 │  ├─ Retrieval (Hybrid: Vector + FTS5)          │
@@ -58,7 +62,7 @@ Copy the example environment file:
 cp .env.example .env
 ```
 
-Edit `.env` to configure embeddings provider:
+Edit `.env` to configure embeddings provider and enable LLM features:
 
 ```bash
 # For local testing (no API key required)
@@ -76,6 +80,9 @@ EMBEDDING_DIMENSIONS=384
 # EMBEDDINGS_MODEL=jina-embeddings-v3
 # EMBEDDING_DIMENSIONS=1024
 # JINA_API_KEY=jina_...
+
+# Required for ask.answer tool (LLM-powered agent)
+# OPENAI_API_KEY=sk-...
 ```
 
 ### 3. Ingest Documents
@@ -130,9 +137,53 @@ Add to your MCP client configuration (e.g., Claude Code config):
 
 ## MCP Tools
 
+### ask.answer
+
+Get an LLM-generated answer using the documentation corpus with AI SDK v5. The agent will autonomously retrieve relevant context using tools and synthesize a natural answer with citations.
+
+**⚠️ Requires `OPENAI_API_KEY` environment variable.**
+
+**Parameters:**
+- `query` (string, required): The question to answer
+- `k` (number, optional): Number of chunks to retrieve per search (default: 5)
+- `maxSteps` (number, optional): Maximum agent steps/tool calls (default: 3)
+- `model` (string, optional): OpenAI model to use (default: `gpt-4o-mini`)
+
+**Example:**
+```json
+{
+  "query": "How do I install the system?",
+  "k": 5,
+  "maxSteps": 3,
+  "model": "gpt-4o-mini"
+}
+```
+
+**Returns:**
+```json
+{
+  "text": "To install the system, follow these steps:\n\n1. First, ensure you have Node.js v24 or later and pnpm installed...",
+  "citations": [
+    {
+      "uri": "file://sample.md",
+      "path": "Installation > Quick Start",
+      "snippet": "1. Clone the repository...",
+      "chunk_id": 42,
+      "score": 0.95
+    }
+  ],
+  "used_graph": [],
+  "confidence": 0.95
+}
+```
+
+The agent has access to two tools:
+- `fetch_context(query, k)`: Retrieves relevant documentation chunks
+- `graph_expand(key, depth)`: Explores related concepts via knowledge graph
+
 ### rag.answer
 
-Get an answer with citations from the documentation corpus.
+Get a simple synthesized answer with citations from the documentation corpus (no LLM required).
 
 **Parameters:**
 - `query` (string, required): The question to answer
@@ -228,6 +279,39 @@ Get recent interaction history.
 
 **Parameters:**
 - `limit` (number, optional): Number of results (default: 10)
+
+## Testing
+
+### Test the Agent
+
+To test the LLM-powered docs specialist agent:
+
+```bash
+# Ensure OPENAI_API_KEY is set
+export OPENAI_API_KEY=sk-...
+
+# Run the test script
+pnpm test:agent
+```
+
+The script will:
+1. Load the database
+2. Create the agent
+3. Ask a sample question
+4. Display the answer with citations
+
+### Test via MCP
+
+Once the MCP server is running, you can test it through your MCP client (e.g., Claude Desktop):
+
+1. Start the server: `pnpm dev:mcp`
+2. In your MCP client, call the `ask.answer` tool:
+```json
+{
+  "query": "What are the prerequisites for installation?",
+  "k": 5
+}
+```
 
 ## Runbooks
 

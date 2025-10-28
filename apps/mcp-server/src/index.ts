@@ -26,6 +26,8 @@ import {
   type SearchOptions,
 } from '@doc-as-knowledge/core';
 
+import { createDocsAgent } from '@doc-as-knowledge/agent';
+
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -58,6 +60,36 @@ let embeddings: EmbeddingsProvider;
  * Tool definitions
  */
 const TOOLS: Tool[] = [
+  {
+    name: 'ask.answer',
+    description:
+      'Get an LLM-generated answer to a question using the documentation corpus. The AI agent will retrieve relevant context and synthesize a natural answer with citations. Requires OPENAI_API_KEY.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'The question to answer',
+        },
+        k: {
+          type: 'number',
+          description: 'Number of chunks to retrieve per search (default: 5)',
+          default: 5,
+        },
+        maxSteps: {
+          type: 'number',
+          description: 'Maximum number of agent steps/tool calls (default: 3)',
+          default: 3,
+        },
+        model: {
+          type: 'string',
+          description: 'OpenAI model to use (default: gpt-4o-mini)',
+          default: 'gpt-4o-mini',
+        },
+      },
+      required: ['query'],
+    },
+  },
   {
     name: 'rag.answer',
     description:
@@ -165,6 +197,53 @@ async function handleToolCall(name: string, args: any) {
 
   try {
     switch (name) {
+      case 'ask.answer': {
+        const { query, k = 5, maxSteps = 3, model = 'gpt-4o-mini' } = args;
+
+        // Validate OpenAI API key
+        if (!process.env.OPENAI_API_KEY) {
+          throw new Error(
+            'OPENAI_API_KEY environment variable is required for ask.answer tool',
+          );
+        }
+
+        // Create agent
+        const agent = createDocsAgent({
+          store,
+          openaiApiKey: process.env.OPENAI_API_KEY,
+          model,
+        });
+
+        // Get answer from agent
+        const result = await agent.answer({ query, k, maxSteps });
+
+        // Log interaction
+        const db = store.getDB();
+        db.prepare(
+          `
+          INSERT INTO interactions (query, answer_text, citations, used_graph, retrieval_k, latency_ms, client_id, paid, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?)
+        `,
+        ).run(
+          query,
+          result.text,
+          JSON.stringify(result.citations),
+          JSON.stringify(result.used_graph),
+          k,
+          Date.now() - startTime,
+          Date.now(),
+        );
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(result, null, 2),
+            },
+          ],
+        };
+      }
+
       case 'rag.answer': {
         const { query, k = 5 } = args;
 

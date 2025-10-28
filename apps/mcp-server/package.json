@@ -16,6 +16,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@doc-as-knowledge/agent": "workspace:*",
     "@doc-as-knowledge/core": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.0.4"
   },
