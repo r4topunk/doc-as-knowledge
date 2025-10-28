@@ -277,7 +277,7 @@ export function createStore(config?: Partial<StoreConfig>): DocStore {
   const defaults: StoreConfig = {
     dbPath: join(process.cwd(), 'data/sqlite/docs.db'),
     vectorExtension: 'sqlite-vec',
-    embeddingDimensions: 384, // Default for all-MiniLM-L6-v2
+    embeddingDimensions: 1536, // Default for OpenAI text-embedding-3-small
   };
 
   return new DocStore({ ...defaults, ...config });

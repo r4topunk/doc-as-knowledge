@@ -22,7 +22,7 @@ describe('DocStore', () => {
     store = new DocStore({
       dbPath: TEST_DB_PATH,
       vectorExtension: 'sqlite-vec',
-      embeddingDimensions: 384,
+      embeddingDimensions: 1536,
     });
   });
 
@@ -97,7 +97,7 @@ describe('DocStore', () => {
       const chunkId = db.prepare('SELECT last_insert_rowid() as id').get() as { id: number };
 
       // Insert vector
-      const embedding = new Float32Array(384).fill(0.1);
+      const embedding = new Float32Array(1536).fill(0.1);
       expect(() => store.insertVector(chunkId.id, embedding)).not.toThrow();
 
       // Verify insertion
@@ -123,11 +123,11 @@ describe('DocStore', () => {
 
       const chunkId = db.prepare('SELECT last_insert_rowid() as id').get() as { id: number };
 
-      const embedding = new Float32Array(384).fill(0.5);
+      const embedding = new Float32Array(1536).fill(0.5);
       store.insertVector(chunkId.id, embedding);
 
       // Search with similar vector
-      const queryEmbedding = new Float32Array(384).fill(0.5);
+      const queryEmbedding = new Float32Array(1536).fill(0.5);
       const results = store.searchVectors(queryEmbedding, 5);
 
       expect(results.length).toBeGreaterThan(0);

@@ -37,6 +37,11 @@ async function searchVector(
   query: string,
   k: number,
 ): Promise<SearchResult[]> {
+  // Handle empty queries
+  if (!query || query.trim().length === 0) {
+    return [];
+  }
+
   const db = store.getDB();
 
   // Generate query embedding

@@ -16,12 +16,12 @@ const projectRoot = join(__dirname, '../../../..');
 const CONFIG = {
   db: {
     path: process.env.DB_PATH || join(projectRoot, 'data/sqlite/docs.db'),
-    dimensions: parseInt(process.env.EMBEDDING_DIMENSIONS || '384'),
+    dimensions: parseInt(process.env.EMBEDDING_DIMENSIONS || '1536'),
   },
   embeddings: {
-    provider: (process.env.EMBEDDINGS_PROVIDER || 'mock') as 'openai' | 'jina' | 'mock',
+    provider: (process.env.EMBEDDINGS_PROVIDER || 'openai') as 'openai' | 'jina' | 'transformers',
     model: process.env.EMBEDDINGS_MODEL,
-    apiKey: process.env.EMBEDDINGS_API_KEY,
+    apiKey: process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY,
   },
   source: {
     dir: process.env.SOURCE_DIR || join(projectRoot, 'data/raw'),

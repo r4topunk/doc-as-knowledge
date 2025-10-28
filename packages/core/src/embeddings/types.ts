@@ -30,7 +30,7 @@ export interface EmbeddingsProvider {
 }
 
 export interface EmbeddingsConfig {
-  provider: 'openai' | 'jina' | 'transformers' | 'mock';
+  provider: 'openai' | 'jina' | 'transformers';
   model?: string;
   apiKey?: string;
   dimensions?: number;

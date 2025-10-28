@@ -496,9 +496,12 @@ describe('AI SDK v5 Documentation Tests', () => {
       if (popularNode) {
         const neighbors = await getNeighbors(store, popularNode.key, 1);
 
-        // May or may not have neighbors depending on graph extraction
-        expect(neighbors).toHaveProperty('key');
-        expect(neighbors).toHaveProperty('neighbors');
+        // getNeighbors returns an array of GraphContext objects
+        expect(Array.isArray(neighbors)).toBe(true);
+        if (neighbors.length > 0) {
+          expect(neighbors[0]).toHaveProperty('node');
+          expect(neighbors[0]).toHaveProperty('neighbors');
+        }
       }
     });
   });

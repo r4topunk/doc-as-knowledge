@@ -64,7 +64,7 @@ END;
 -- NOTE: chunks_vec will be created programmatically after loading the extension
 -- to handle dimension parameter dynamically
 -- CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec USING vec0(
---   embedding FLOAT[384]  -- dimension depends on embedding model
+--   embedding FLOAT[1536]  -- dimension depends on embedding model (1536 for OpenAI)
 -- );
 
 -- Mapping table between chunks and their vector embeddings
