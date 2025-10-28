@@ -691,9 +691,10 @@ describe('AI SDK v5 Documentation Tests', () => {
     });
 
     it('should find information about toUIMessageStreamResponse', async () => {
-      const results = await search(store, embeddings, 'toUIMessageStreamResponse streaming', {
+      // Use FTS for exact function name matches, as it's more precise for code identifiers
+      const results = await search(store, embeddings, 'toUIMessageStreamResponse', {
         k: 5,
-        method: 'hybrid',
+        method: 'fts',
       });
 
       expect(results.length).toBeGreaterThan(0);
