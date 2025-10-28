@@ -6,8 +6,8 @@
  */
 
 import 'dotenv/config';
-import { createStore, createEmbeddingsProvider } from '@doc-as-knowledge/core';
-import { createDocsAgent } from '@doc-as-knowledge/agent';
+import { createStore } from '../packages/core/dist/index.js';
+import { createDocsAgent } from '../packages/agent/dist/index.js';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
