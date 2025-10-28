@@ -45,6 +45,6 @@ export class MockEmbeddings implements EmbeddingsProvider {
   }
 
   async warmup(): Promise<void> {
-    console.log(`[Mock] Using mock embeddings (${this.dimensions}d)`);
+    console.error(`[Mock] Using mock embeddings (${this.dimensions}d)`);
   }
 }

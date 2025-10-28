@@ -58,6 +58,6 @@ export class JinaEmbeddings implements EmbeddingsProvider {
   async warmup(): Promise<void> {
     // Test with a small embedding
     await this.embed('test');
-    console.log(`[Jina] Warmed up with model ${this.model} (${this.dimensions}d)`);
+    console.error(`[Jina] Warmed up with model ${this.model} (${this.dimensions}d)`);
   }
 }

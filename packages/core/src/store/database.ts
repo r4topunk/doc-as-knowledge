@@ -64,7 +64,7 @@ export class DocStore {
       for (const extPath of vecExtPaths) {
         try {
           this.db.loadExtension(extPath);
-          console.log(`[DB] Loaded sqlite-vec extension from: ${extPath}`);
+          console.error(`[DB] Loaded sqlite-vec extension from: ${extPath}`);
           loaded = true;
           break;
         } catch {
@@ -82,7 +82,7 @@ export class DocStore {
   }
 
   private migrate() {
-    console.log('[DB] Running migrations...');
+    console.error('[DB] Running migrations...');
 
     // Read and execute main schema
     const schemaSQL = readFileSync(join(__dirname, 'schema.sql'), 'utf-8');
@@ -98,7 +98,7 @@ export class DocStore {
 
     try {
       this.db.exec(createVectorTable);
-      console.log(`[DB] Vector table created with ${this.config.embeddingDimensions} dimensions`);
+      console.error(`[DB] Vector table created with ${this.config.embeddingDimensions} dimensions`);
     } catch (error) {
       console.error('[DB] Failed to create vector table:', error);
       console.error('[DB] Make sure sqlite-vec extension is properly installed');
@@ -106,7 +106,7 @@ export class DocStore {
       throw new Error('Failed to initialize vector support. See logs above.');
     }
 
-    console.log('[DB] Migrations complete');
+    console.error('[DB] Migrations complete');
   }
 
   /**
@@ -235,7 +235,7 @@ export class DocStore {
    */
   rebuildFTS(): void {
     this.db.exec("INSERT INTO chunks_fts(chunks_fts) VALUES('rebuild')");
-    console.log('[DB] FTS5 index rebuilt');
+    console.error('[DB] FTS5 index rebuilt');
   }
 
   /**
