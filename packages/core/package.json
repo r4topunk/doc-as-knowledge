@@ -19,7 +19,10 @@
     "dev": "tsx watch src/index.ts",
     "ingest": "tsx src/cli/ingest.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest"
+    "test": "vitest",
+    "test:ai-sdk": "vitest ai-sdk-v5",
+    "test:ai-sdk:watch": "vitest ai-sdk-v5 --watch",
+    "test:ai-sdk:coverage": "vitest ai-sdk-v5 --coverage"
   },
   "dependencies": {
     "better-sqlite3": "^12.1.0"
