@@ -4,14 +4,17 @@
  * CLI tool to ingest documents into the knowledge base
  */
 
-import 'dotenv/config';
+import { config } from 'dotenv';
 import { createStore, createEmbeddingsProvider, ingestDocuments, buildGraphFromChunks } from '../index.js';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 // Get the project root (two levels up from packages/core/src/cli)
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(__dirname, '../../../..');
+
+// Load .env from project root
+config({ path: resolve(projectRoot, '.env') });
 
 const CONFIG = {
   db: {
