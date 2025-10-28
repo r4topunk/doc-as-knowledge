@@ -195,10 +195,10 @@ export class DocStore {
    */
   private sanitizeFTSQuery(query: string): string {
     // Remove or escape FTS5 special characters
-    // Strategy: wrap the entire query in double quotes for phrase search
-    // and escape any double quotes within the query
+    // FTS5 special characters: " * ( ) ? ^ - : . are operators that need handling
     const sanitized = query
       .replace(/"/g, '""') // Escape double quotes
+      .replace(/[()?\^\-:.]/g, '') // Remove FTS5 operator characters (including dot)
       .trim();
     
     // If the query is empty after sanitization, return a wildcard
@@ -206,8 +206,17 @@ export class DocStore {
       return '*';
     }
     
-    // Wrap in quotes for phrase search (more forgiving of special chars)
-    return `"${sanitized}"`;
+    // Split into words and OR them together for better recall
+    // This allows "tool calling" to match documents with either word
+    const words = sanitized.split(/\s+/).filter(w => w.length > 0);
+    
+    if (words.length === 1) {
+      // Single word: prefix match
+      return `${words[0]}*`;
+    } else {
+      // Multiple words: OR them together with prefix matching
+      return words.map(w => `${w}*`).join(' OR ');
+    }
   }
 
   /**

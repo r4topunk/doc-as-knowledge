@@ -216,16 +216,35 @@ export function resultsToCitations(results: SearchResult[]): Citation[] {
 export function synthesizeAnswer(results: SearchResult[], query: string): Answer {
   const citations = resultsToCitations(results);
 
-  // Simple answer synthesis (placeholder)
-  // In production, you'd pass the results to an LLM for proper answer generation
-  const contextSnippets = results.slice(0, 3).map((r, i) => `[${i + 1}] ${r.content.slice(0, 150)}...`);
+  if (results.length === 0) {
+    return {
+      text: 'No relevant documentation found for your query. Please try rephrasing or using different keywords.',
+      citations: [],
+      used_graph: [],
+      confidence: 0,
+    };
+  }
 
-  const text = `Based on the documentation, here are the relevant sections:\n\n${contextSnippets.join('\n\n')}\n\nPlease refer to the citations for complete details.`;
+  // Extract the most relevant content with better formatting
+  const topResults = results.slice(0, 3);
+  const contextSnippets = topResults.map((r, i) => {
+    const snippet = r.content.slice(0, 300);
+    const path = r.heading_path !== 'Root' ? ` (${r.heading_path})` : '';
+    return `[${i + 1}] ${snippet}...${path}`;
+  });
+
+  const text = [
+    `Found ${results.length} relevant section${results.length > 1 ? 's' : ''} in the documentation:`,
+    '',
+    ...contextSnippets,
+    '',
+    'See citations below for complete details and source locations.',
+  ].join('\n');
 
   return {
     text,
     citations,
-    used_graph: [], // Graph integration in Phase 4
-    confidence: results.length > 0 ? Math.min(results[0].score, 1) : 0,
+    used_graph: [], // Graph integration ready for LLM-based expansion
+    confidence: Math.min(results[0].score, 1),
   };
 }
