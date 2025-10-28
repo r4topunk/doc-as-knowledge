@@ -1,9 +1,17 @@
+import { config } from 'dotenv';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { existsSync } from 'node:fs';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { DocStore } from '../store/database.js';
-import { MockEmbeddings } from '../embeddings/mock.js';
+import { OpenAIEmbeddings } from '../embeddings/openai.js';
 import { search, resultsToCitations, synthesizeAnswer } from './search.js';
 import { getNeighbors } from '../graph/queries.js';
+
+// Load .env from project root
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const projectRoot = resolve(__dirname, '../../../..');
+config({ path: resolve(projectRoot, '.env') });
 
 const DB_PATH = '../../data/sqlite/docs.db';
 
@@ -14,7 +22,7 @@ const DB_PATH = '../../data/sqlite/docs.db';
  */
 describe('AI SDK v5 Documentation Tests', () => {
   let store: DocStore;
-  let embeddings: MockEmbeddings;
+  let embeddings: OpenAIEmbeddings;
 
   beforeAll(() => {
     // Verify database exists
@@ -24,13 +32,22 @@ describe('AI SDK v5 Documentation Tests', () => {
       );
     }
 
+    // Verify OpenAI API key
+    if (!process.env.OPENAI_API_KEY) {
+      throw new Error('OPENAI_API_KEY environment variable is required for tests');
+    }
+
     store = new DocStore({
       dbPath: DB_PATH,
       vectorExtension: 'sqlite-vec',
-      embeddingDimensions: 384,
+      embeddingDimensions: 1536,
     });
 
-    embeddings = new MockEmbeddings(384);
+    embeddings = new OpenAIEmbeddings({
+      apiKey: process.env.OPENAI_API_KEY,
+      model: 'text-embedding-3-small',
+      dimensions: 1536,
+    });
 
     // Verify AI SDK v5 docs are ingested
     const db = store.getDB();
