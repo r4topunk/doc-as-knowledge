@@ -30,6 +30,13 @@ export class DocStore {
 
   private loadVectorExtension() {
     try {
+      // If explicit path provided, use it
+      if (this.config.vectorExtensionPath) {
+        this.db.loadExtension(this.config.vectorExtensionPath);
+        console.error(`[DB] Loaded sqlite-vec extension from: ${this.config.vectorExtensionPath}`);
+        return;
+      }
+
       // Find and load sqlite-vec extension
       // sqlite-vec 0.1.x provides platform-specific precompiled binaries
       const platform = process.platform;

@@ -4,11 +4,18 @@
  * CLI tool to ingest documents into the knowledge base
  */
 
+import 'dotenv/config';
 import { createStore, createEmbeddingsProvider, ingestDocuments, buildGraphFromChunks } from '../index.js';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+// Get the project root (two levels up from packages/core/src/cli)
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const projectRoot = join(__dirname, '../../../..');
 
 const CONFIG = {
   db: {
-    path: process.env.DB_PATH || './data/sqlite/docs.db',
+    path: process.env.DB_PATH || join(projectRoot, 'data/sqlite/docs.db'),
     dimensions: parseInt(process.env.EMBEDDING_DIMENSIONS || '384'),
   },
   embeddings: {
@@ -17,7 +24,7 @@ const CONFIG = {
     apiKey: process.env.EMBEDDINGS_API_KEY,
   },
   source: {
-    dir: process.env.SOURCE_DIR || './data/raw',
+    dir: process.env.SOURCE_DIR || join(projectRoot, 'data/raw'),
   },
 };
 

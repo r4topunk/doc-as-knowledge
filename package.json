@@ -13,7 +13,12 @@
     "ingest": "pnpm --filter @doc-as-knowledge/core ingest",
     "test": "pnpm -r test"
   },
-  "keywords": ["mcp", "rag", "knowledge", "agent"],
+  "keywords": [
+    "mcp",
+    "rag",
+    "knowledge",
+    "agent"
+  ],
   "author": "",
   "license": "MIT",
   "devDependencies": {
@@ -22,5 +27,8 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vitest": "^3.0.7"
+  },
+  "dependencies": {
+    "dotenv": "^17.2.3"
   }
 }

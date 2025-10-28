@@ -117,6 +117,7 @@ export interface StoreConfig {
   dbPath: string;
   vectorExtension: VectorExtension;
   embeddingDimensions: number;
+  vectorExtensionPath?: string; // Optional explicit path to vec0 extension
 }
 
 export interface SearchResult {

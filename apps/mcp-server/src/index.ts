@@ -5,6 +5,7 @@
  * Exposes RAG, graph, and memory tools via Model Context Protocol
  */
 
+import 'dotenv/config';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -312,10 +313,31 @@ async function main() {
 
   // Initialize store
   console.error('[MCP] Initializing database...');
+  
+  // Calculate vector extension path for sqlite-vec
+  const platform = process.platform;
+  const arch = process.arch;
+  let platformPkg = '';
+  if (platform === 'darwin' && arch === 'arm64') {
+    platformPkg = 'sqlite-vec-darwin-arm64';
+  } else if (platform === 'darwin' && arch === 'x64') {
+    platformPkg = 'sqlite-vec-darwin-x64';
+  } else if (platform === 'linux' && arch === 'x64') {
+    platformPkg = 'sqlite-vec-linux-x64';
+  } else if (platform === 'linux' && arch === 'arm64') {
+    platformPkg = 'sqlite-vec-linux-arm64';
+  } else if (platform === 'win32') {
+    platformPkg = 'sqlite-vec-windows-x64';
+  }
+  
+  const vectorExtPath = join(projectRoot, 'node_modules', `.pnpm/${platformPkg}@0.1.6/node_modules/${platformPkg}/vec0`);
+  console.error(`[MCP] Vector extension path: ${vectorExtPath}`);
+  
   store = createStore({
     dbPath: CONFIG.db.path,
     vectorExtension: 'sqlite-vec',
     embeddingDimensions: CONFIG.db.dimensions,
+    vectorExtensionPath: vectorExtPath,
   });
 
   // Initialize embeddings
