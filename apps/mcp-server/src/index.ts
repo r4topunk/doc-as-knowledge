@@ -25,18 +25,25 @@ import {
   type SearchOptions,
 } from '@doc-as-knowledge/core';
 
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+// Get the project root (two levels up from apps/mcp-server/src)
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const projectRoot = join(__dirname, '../../../');
+
 /**
  * Server configuration
  */
 const CONFIG = {
   db: {
-    path: process.env.DB_PATH || './data/sqlite/docs.db',
+    path: process.env.DB_PATH || join(projectRoot, 'data/sqlite/docs.db'),
     dimensions: parseInt(process.env.EMBEDDING_DIMENSIONS || '384'),
   },
   embeddings: {
     provider: (process.env.EMBEDDINGS_PROVIDER || 'mock') as 'openai' | 'jina' | 'mock',
     model: process.env.EMBEDDINGS_MODEL,
-    apiKey: process.env.EMBEDDINGS_API_KEY,
+    apiKey: process.env.EMBEDDINGS_API_KEY || process.env.OPENAI_API_KEY || process.env.JINA_API_KEY,
   },
 };
 
@@ -291,6 +298,17 @@ async function handleToolCall(name: string, args: any) {
  */
 async function main() {
   console.error('[MCP] Starting doc-as-knowledge MCP server...');
+
+  // Validate configuration
+  console.error('[MCP] Validating configuration...');
+  if (CONFIG.embeddings.provider !== 'mock' && !CONFIG.embeddings.apiKey) {
+    const providerName = CONFIG.embeddings.provider.toUpperCase();
+    const envVarName = CONFIG.embeddings.provider === 'openai' ? 'OPENAI_API_KEY' : 'JINA_API_KEY';
+    console.error(`[MCP] ERROR: ${providerName} provider requires an API key.`);
+    console.error(`[MCP] Please set the ${envVarName} or EMBEDDINGS_API_KEY environment variable.`);
+    console.error(`[MCP] Alternatively, set EMBEDDINGS_PROVIDER=mock to use mock embeddings for testing.`);
+    process.exit(1);
+  }
 
   // Initialize store
   console.error('[MCP] Initializing database...');

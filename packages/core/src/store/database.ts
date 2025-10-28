@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import type { StoreConfig, VectorExtension } from './types.js';
@@ -15,6 +15,11 @@ export class DocStore {
 
   constructor(config: StoreConfig) {
     this.config = config;
+    
+    // Ensure the database directory exists
+    const dbDir = dirname(config.dbPath);
+    mkdirSync(dbDir, { recursive: true });
+    
     this.db = new Database(config.dbPath);
     this.db.pragma('journal_mode = WAL');
     this.db.pragma('foreign_keys = ON');

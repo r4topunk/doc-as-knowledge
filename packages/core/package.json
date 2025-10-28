@@ -15,7 +15,7 @@
     "./graph": "./dist/graph/index.js"
   },
   "scripts": {
-    "build": "tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.json && cp src/store/schema.sql dist/store/schema.sql",
     "dev": "tsx watch src/index.ts",
     "ingest": "tsx src/cli/ingest.ts",
     "typecheck": "tsc --noEmit",
