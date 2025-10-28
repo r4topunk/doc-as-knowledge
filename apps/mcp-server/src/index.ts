@@ -1,0 +1,351 @@
+#!/usr/bin/env node
+
+/**
+ * MCP Server for doc-as-knowledge
+ * Exposes RAG, graph, and memory tools via Model Context Protocol
+ */
+
+import { Server } from '@modelcontextprotocol/sdk/server/index.js';
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import {
+  CallToolRequestSchema,
+  ListToolsRequestSchema,
+  Tool,
+} from '@modelcontextprotocol/sdk/types.js';
+
+import {
+  createStore,
+  createEmbeddingsProvider,
+  search,
+  synthesizeAnswer,
+  resultsToCitations,
+  getNeighbors,
+  type DocStore,
+  type EmbeddingsProvider,
+  type SearchOptions,
+} from '@doc-as-knowledge/core';
+
+/**
+ * Server configuration
+ */
+const CONFIG = {
+  db: {
+    path: process.env.DB_PATH || './data/sqlite/docs.db',
+    dimensions: parseInt(process.env.EMBEDDING_DIMENSIONS || '384'),
+  },
+  embeddings: {
+    provider: (process.env.EMBEDDINGS_PROVIDER || 'mock') as 'openai' | 'jina' | 'mock',
+    model: process.env.EMBEDDINGS_MODEL,
+    apiKey: process.env.EMBEDDINGS_API_KEY,
+  },
+};
+
+/**
+ * Global instances
+ */
+let store: DocStore;
+let embeddings: EmbeddingsProvider;
+
+/**
+ * Tool definitions
+ */
+const TOOLS: Tool[] = [
+  {
+    name: 'rag.answer',
+    description:
+      'Get an answer to a question from the documentation corpus. Returns synthesized answer with citations.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'The question to answer',
+        },
+        k: {
+          type: 'number',
+          description: 'Number of chunks to retrieve (default: 5)',
+          default: 5,
+        },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'rag.search',
+    description:
+      'Search the documentation corpus and return raw results with citations. Use this for exploratory search.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'Search query',
+        },
+        k: {
+          type: 'number',
+          description: 'Number of results to return (default: 5)',
+          default: 5,
+        },
+        method: {
+          type: 'string',
+          enum: ['vector', 'fts', 'hybrid'],
+          description: 'Search method: vector (semantic), fts (keyword/BM25), or hybrid (default)',
+          default: 'hybrid',
+        },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'graph.neighbors',
+    description: 'Get related concepts/entities from the knowledge graph for a given key.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        key: {
+          type: 'string',
+          description: 'The concept/entity to look up (e.g., "authentication", "React", "API")',
+        },
+        depth: {
+          type: 'number',
+          description: 'Traversal depth (default: 1)',
+          default: 1,
+        },
+      },
+      required: ['key'],
+    },
+  },
+  {
+    name: 'memory.save',
+    description: 'Save a search query for later reference.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        query: {
+          type: 'string',
+          description: 'The search query to save',
+        },
+        notes: {
+          type: 'string',
+          description: 'Optional notes about this saved search',
+        },
+      },
+      required: ['query'],
+    },
+  },
+  {
+    name: 'memory.last',
+    description: 'Get recent interaction history.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        limit: {
+          type: 'number',
+          description: 'Number of recent interactions to return (default: 10)',
+          default: 10,
+        },
+      },
+    },
+  },
+];
+
+/**
+ * Tool handlers
+ */
+async function handleToolCall(name: string, args: any) {
+  const startTime = Date.now();
+
+  try {
+    switch (name) {
+      case 'rag.answer': {
+        const { query, k = 5 } = args;
+
+        // Search
+        const results = await search(store, embeddings, query, { k, method: 'hybrid' });
+
+        // Synthesize answer
+        const answer = synthesizeAnswer(results, query);
+
+        // Log interaction
+        const db = store.getDB();
+        db.prepare(
+          `
+          INSERT INTO interactions (query, answer_text, citations, used_graph, retrieval_k, latency_ms, client_id, paid, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, NULL, 0, ?)
+        `,
+        ).run(
+          query,
+          answer.text,
+          JSON.stringify(answer.citations),
+          JSON.stringify(answer.used_graph),
+          k,
+          Date.now() - startTime,
+          Date.now(),
+        );
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(answer, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'rag.search': {
+        const { query, k = 5, method = 'hybrid' } = args;
+
+        const results = await search(store, embeddings, query, {
+          k,
+          method: method as SearchOptions['method'],
+        });
+
+        const citations = resultsToCitations(results);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ results: citations }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'graph.neighbors': {
+        const { key, depth = 1 } = args;
+
+        const neighbors = getNeighbors(store, key, depth);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ key, neighbors }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'memory.save': {
+        const { query, notes = null } = args;
+        const now = Date.now();
+
+        const db = store.getDB();
+        const result = db
+          .prepare(
+            `
+          INSERT INTO saved_searches (query, notes, result_count, last_run_at, created_at)
+          VALUES (?, ?, 0, ?, ?)
+        `,
+          )
+          .run(query, notes, now, now);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ success: true, id: result.lastInsertRowid }),
+            },
+          ],
+        };
+      }
+
+      case 'memory.last': {
+        const { limit = 10 } = args;
+
+        const db = store.getDB();
+        const interactions = db
+          .prepare(
+            `
+          SELECT id, query, answer_text, citations, created_at
+          FROM interactions
+          ORDER BY created_at DESC
+          LIMIT ?
+        `,
+          )
+          .all(limit);
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify({ interactions }, null, 2),
+            },
+          ],
+        };
+      }
+
+      default:
+        throw new Error(`Unknown tool: ${name}`);
+    }
+  } catch (error) {
+    console.error(`[MCP] Error in tool ${name}:`, error);
+    throw error;
+  }
+}
+
+/**
+ * Initialize server
+ */
+async function main() {
+  console.error('[MCP] Starting doc-as-knowledge MCP server...');
+
+  // Initialize store
+  console.error('[MCP] Initializing database...');
+  store = createStore({
+    dbPath: CONFIG.db.path,
+    vectorExtension: 'sqlite-vec',
+    embeddingDimensions: CONFIG.db.dimensions,
+  });
+
+  // Initialize embeddings
+  console.error('[MCP] Initializing embeddings provider...');
+  embeddings = createEmbeddingsProvider({
+    provider: CONFIG.embeddings.provider,
+    model: CONFIG.embeddings.model,
+    apiKey: CONFIG.embeddings.apiKey,
+    dimensions: CONFIG.db.dimensions,
+  });
+
+  if (embeddings.warmup) {
+    await embeddings.warmup();
+  }
+
+  // Create MCP server
+  const server = new Server(
+    {
+      name: 'doc-as-knowledge',
+      version: '0.1.0',
+    },
+    {
+      capabilities: {
+        tools: {},
+      },
+    },
+  );
+
+  // Register tool list handler
+  server.setRequestHandler(ListToolsRequestSchema, async () => ({
+    tools: TOOLS,
+  }));
+
+  // Register tool call handler
+  server.setRequestHandler(CallToolRequestSchema, async (request) => {
+    const { name, arguments: args } = request.params;
+    return handleToolCall(name, args || {});
+  });
+
+  // Start server with stdio transport
+  const transport = new StdioServerTransport();
+  await server.connect(transport);
+
+  console.error('[MCP] Server ready! Listening on stdio...');
+}
+
+// Run server
+main().catch((error) => {
+  console.error('[MCP] Fatal error:', error);
+  process.exit(1);
+});

@@ -1,0 +1,35 @@
+{
+  "name": "@doc-as-knowledge/core",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Core RAG, graph, and storage functionality",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js",
+    "./store": "./dist/store/index.js",
+    "./embeddings": "./dist/embeddings/index.js",
+    "./ingest": "./dist/ingest/index.js",
+    "./retrieval": "./dist/retrieval/index.js",
+    "./graph": "./dist/graph/index.js"
+  },
+  "scripts": {
+    "build": "tsc --project tsconfig.json",
+    "dev": "tsx watch src/index.ts",
+    "ingest": "tsx src/cli/ingest.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.1.0"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^22.10.6",
+    "sqlite-vec": "^0.1.6",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
+  }
+}
