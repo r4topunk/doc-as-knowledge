@@ -58,7 +58,7 @@ async function main() {
   });
 
   // Test query
-  const testQuery = 'How do I install the system?';
+  const testQuery = 'How do I install the v5?';
   console.log(`\n💬 Query: "${testQuery}"`);
   console.log('⏳ Waiting for agent response...\n');
 
