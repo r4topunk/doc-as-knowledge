@@ -61,11 +61,21 @@ CREATE TRIGGER IF NOT EXISTS chunks_au AFTER UPDATE ON chunks BEGIN
 END;
 
 -- Vector embeddings table (using sqlite-vec)
--- NOTE: This will be created programmatically after loading the extension
+-- NOTE: chunks_vec will be created programmatically after loading the extension
 -- to handle dimension parameter dynamically
 -- CREATE VIRTUAL TABLE IF NOT EXISTS chunks_vec USING vec0(
 --   embedding FLOAT[384]  -- dimension depends on embedding model
 -- );
+
+-- Mapping table between chunks and their vector embeddings
+-- vec0 tables auto-assign rowids, so we need to track which chunk_id maps to which vec_rowid
+CREATE TABLE IF NOT EXISTS chunk_vectors (
+  chunk_id INTEGER PRIMARY KEY,
+  vec_rowid INTEGER NOT NULL,
+  FOREIGN KEY (chunk_id) REFERENCES chunks(id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_chunk_vectors_vec_rowid ON chunk_vectors(vec_rowid);
 
 -- Graph nodes
 CREATE TABLE IF NOT EXISTS nodes (
