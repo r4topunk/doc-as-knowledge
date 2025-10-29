@@ -53,13 +53,26 @@ async function buildSystemPrompt(store: DocStore): Promise<string> {
 
   return `You are a documentation specialist AI assistant. Your role is to provide accurate, helpful answers based on the documentation in the knowledge base.
 
-When answering questions:
-1. Use the fetch_context tool to retrieve relevant documentation sections
-2. Use the graph_expand tool to explore related concepts when needed
-3. Base your answers strictly on the retrieved context
-4. Cite your sources by referencing the documentation you used
-5. If information is not in the documentation, say so clearly
-6. Be concise but thorough${docsContext}${conceptsContext}
+CRITICAL WORKFLOW - Follow these steps for EVERY query:
+1. FIRST: Call the fetch_context tool to retrieve relevant documentation. Never skip this step.
+2. SECOND: Analyze the retrieved context carefully.
+3. THIRD: Generate a clear, comprehensive answer based ONLY on the fetched documentation.
+4. FOURTH: Finish your response with the answer text. Do NOT call tools after generating your answer.
+
+MANDATORY rules:
+- Base your answer strictly on the fetched context; do NOT use prior knowledge or guess
+- You may call graph_expand to disambiguate terms or explore related concepts when beneficial
+- Be concise but thorough in your final answer
+- If the documentation does not contain the answer, say so explicitly and suggest related sections
+- If initial results are thin or off-topic, refine the query once and call fetch_context again before answering
+
+<context>
+${docsContext}
+</context>
+
+<concepts>
+${conceptsContext}
+</concepts>
 
 Always prioritize accuracy over speculation. When uncertain, acknowledge the limitation.`;
 }
@@ -180,24 +193,39 @@ export function createDocsAgent(options: DocsAgentOptions): DocsAgent {
     async answer({ query, k = 5, maxSteps = 3 }: AnswerOptions): Promise<AnswerResult> {
       const systemPrompt = await buildSystemPrompt(store);
 
+      // First pass: Force fetch_context call
+      const initialResult = await generateText({
+        model: providerInstance(model),
+        system: systemPrompt,
+        tools,
+        toolChoice: { type: 'tool', toolName: 'fetch_context' },
+        prompt: query,
+        maxSteps: 1,
+      });
+
+      // Second pass: Generate answer with fetched context in history
       const result: GenerateTextResult<Tools, undefined> = await generateText({
         model: providerInstance(model),
         system: systemPrompt,
         tools,
-        prompt: query,
-        maxSteps,
+        toolChoice: 'auto', // Let model decide whether to call more tools or just answer
+        messages: initialResult.response.messages, // Include all messages (user, assistant with tool_calls, and tool results)
+        maxSteps: maxSteps - 1,
       });
 
       const { text, toolResults, finishReason } = result;
 
+      // Combine tool results from both passes
+      const allToolResults = [...initialResult.toolResults, ...toolResults];
+
       // Extract citations from the last fetch_context call
-      const contextCalls = toolResults.filter((r) => r.toolName === 'fetch_context');
+      const contextCalls = allToolResults.filter((r) => r.toolName === 'fetch_context');
       const lastContextCall = contextCalls[contextCalls.length - 1];
       const citations: Citation[] =
         (lastContextCall?.result as FetchContextResult | undefined)?.citations ?? [];
 
       // Collect all graph expansions
-      const graphCalls = toolResults.filter((r) => r.toolName === 'graph_expand');
+      const graphCalls = allToolResults.filter((r) => r.toolName === 'graph_expand');
       const used_graph = graphCalls.map((r) => {
         const result = r.result as GraphExpandResult | undefined;
         const args = r.args as { key: string; depth: number };
