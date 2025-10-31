@@ -12,7 +12,11 @@
     "dev:mcp": "pnpm --filter @doc-as-knowledge/mcp-server dev",
     "ingest": "pnpm --filter @doc-as-knowledge/core ingest",
     "test": "pnpm -r test",
-    "test:agent": "tsx scripts/test-agent.ts"
+    "test:agent": "tsx scripts/test-agent.ts",
+    "test:evaluators": "pnpm --filter @doc-as-knowledge/agent test",
+    "test:evaluators:smoke": "pnpm --filter @doc-as-knowledge/agent test:smoke",
+    "test:evaluators:example": "tsx scripts/test-evaluator-example.ts",
+    "test:core": "pnpm --filter @doc-as-knowledge/core test"
   },
   "keywords": [
     "mcp",

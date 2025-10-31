@@ -1,228 +1,163 @@
 # @doc-as-knowledge/agent
 
-AI SDK-powered documentation specialist agent for semantic question answering.
-
-## Overview
-
-This package provides a factory function to create intelligent documentation agents that can answer questions by autonomously retrieving relevant context and exploring the knowledge graph.
+AI SDK v5 agent for documentation retrieval and question answering.
 
 ## Features
 
-- **Autonomous Tool Usage**: Agent decides when to search docs or explore graph
-- **Hybrid Retrieval**: Combines vector similarity and BM25 keyword search
-- **Knowledge Graph Integration**: Explores related concepts automatically
-- **Dynamic System Prompts**: Generated from database metadata
-- **Citation Tracking**: All answers include source citations with scores
-- **Confidence Scoring**: Estimates answer reliability based on retrieval quality
- - **Researcher Mode**: Multi-turn tool calling (default up to 5 steps) before answering
-
-## Installation
-
-This package is part of the doc-as-knowledge monorepo and uses workspace references:
-
-```json
-{
-  "dependencies": {
-    "@doc-as-knowledge/agent": "workspace:*"
-  }
-}
-```
+- 🤖 **Multi-step Agent**: Uses AI SDK v5 to build a documentation specialist agent
+- 🔍 **Smart Retrieval**: Combines vector search, full-text search, and knowledge graph expansion
+- 📎 **Citations**: Provides source citations for all answers
+- 🧪 **AI-Powered Testing**: Comprehensive test suite with LLM-based evaluators
 
 ## Usage
-
-### Basic Example
 
 ```typescript
 import { createDocsAgent } from '@doc-as-knowledge/agent';
 import { createStore } from '@doc-as-knowledge/core';
 
-// Initialize store
 const store = createStore({
-  dbPath: './data/sqlite/docs.db',
+  dbPath: './data/docs.db',
   vectorExtension: 'sqlite-vec',
   embeddingDimensions: 1536,
 });
 
-// Create agent
 const agent = createDocsAgent({
   store,
-  openaiApiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o-mini', // optional
-  maxContextChars: 12000, // optional
+  openaiApiKey: process.env.OPENAI_API_KEY,
+  model: 'gpt-4o-mini',
 });
 
-// Ask a question
 const result = await agent.answer({
-  query: 'How do I install the system?',
-  k: 5, // chunks per search
-  maxSteps: 3, // max tool calls
+  query: 'How do I use tools in AI SDK?',
+  k: 5,
+  maxSteps: 5,
 });
 
-console.log(result.text); // Natural language answer
-console.log(result.citations); // Source citations
-console.log(result.confidence); // 0-1 confidence score
+console.log(result.text);
+console.log('Citations:', result.citations);
 ```
 
-### Configuration Options
+## Testing
 
-#### `createDocsAgent(options)`
+This package includes a comprehensive test suite using **AI-powered evaluators** to assess agent behavior.
+
+### Test Types
+
+1. **Core Functionality Tests**: Evaluate agent responses on various question types
+2. **Edge Case Tests**: Test handling of unusual or off-topic queries
+3. **Tool Usage Efficiency**: Assess how efficiently the agent uses its tools
+4. **Citation Quality**: Evaluate the quality and relevance of citations
+5. **Performance Tests**: Measure response times
+6. **Consistency Tests**: Ensure consistent quality across similar queries
+
+### Running Tests
+
+```bash
+# Run all agent tests (includes AI evaluators - takes several minutes)
+pnpm test
+
+# Run only fast smoke tests (no evaluators)
+pnpm test:smoke
+
+# Watch mode
+pnpm test:watch
+
+# With coverage
+pnpm test:coverage
+
+# Skip expensive evaluator tests during development
+SKIP_AGENT_TESTS=true pnpm test
+```
+
+### AI Evaluators
+
+The test suite uses AI SDK v5 to create **evaluator agents** that assess:
+
+- **Accuracy** (0-1): Is the information correct?
+- **Relevance** (0-1): Does it address the query?
+- **Completeness** (0-1): Are all aspects covered?
+- **Tool Usage** (0-1): Are tools used efficiently?
+- **Citations** (0-1): Are citations relevant and sufficient?
+
+Each test case defines minimum threshold scores. The evaluators use GPT-4o-mini to analyze agent responses and provide detailed reasoning for their scores.
+
+### Example Test Output
+
+```
+🧪 Test 1/10: What are tools in AI SDK and how do I use them?
+⏱️  Response time: 3421ms
+📊 Tool calls: 2
+📎 Citations: 3
+🔍 Running AI evaluators...
+⏱️  Evaluation time: 2145ms
+📊 Scores:
+   Overall: 82.5%
+   Accuracy: 85.0%
+   Relevance: 90.0%
+   Completeness: 75.0%
+   Tool Usage: 80.0%
+   Citations: 82.5%
+✅ Evaluation passed all thresholds
+```
+
+### Test Fixtures
+
+Test cases are defined in `src/test-fixtures.ts`. You can add more test cases by following the `AgentTestCase` interface:
 
 ```typescript
-interface DocsAgentOptions {
-  store: DocStore;              // Required: Database connection
-  openaiApiKey: string;          // Required: OpenAI API key
-  model?: string;                // Optional: Model name (default: 'gpt-4o-mini')
-  maxContextChars?: number;      // Optional: Max context length (default: 12000)
+{
+  query: 'How do I build an agent?',
+  description: 'Complex question about agents',
+  expectedAspects: [
+    'What is an agent',
+    'Agent class or pattern',
+    'Multi-step tool execution',
+  ],
+  minAccuracyScore: 0.7,
+  minRelevanceScore: 0.8,
+  minCompletenessScore: 0.6,
+  minOverallScore: 0.7,
 }
 ```
 
-#### `agent.answer(options)`
+## Architecture
 
-```typescript
-interface AnswerOptions {
-  query: string;       // Question to answer
-  k?: number;          // Chunks per search (default: 5)
-  maxSteps?: number;   // Max agent steps (default: 5)
-}
-```
+### Agent Tools
 
-### Response Format
+The agent has access to three tools:
 
-```typescript
-interface AnswerResult {
-  text: string;           // Natural language answer
-  citations: Citation[];  // Source citations
-  used_graph: any[];     // Graph expansions (if any)
-  confidence: number;    // 0-1 confidence score
-}
+1. **fetch_context**: Semantic search for relevant documentation chunks
+2. **graph_expand**: Explore related concepts in the knowledge graph
+3. **fetch_chunks**: Fetch specific chunks and their neighbors for more context
 
-interface Citation {
-  uri: string;         // Source file URI
-  path: string;        // Heading path
-  snippet: string;     // Text snippet
-  chunk_id: number;    // Database chunk ID
-  score: number;       // Relevance score (0-1)
-}
-```
+### System Prompt
 
-## How It Works
-
-### 1. System Prompt Generation
-
-The agent builds a context-aware system prompt by:
-- Reading top document titles from the database
-- Identifying frequent concepts from the knowledge graph
-- Instructing the model on tool usage and citation requirements
-
-### 2. Tool-Augmented Generation
-
-The agent has access to two tools:
-
-**`fetch_context(query, k)`**
-- Performs hybrid search (vector + BM25)
-- Returns relevant documentation chunks
-- Includes citations with scores
-- Initializes embeddings provider lazily on first use
-
-**`graph_expand(key, depth)`**
-- Explores knowledge graph relationships
-- Finds related concepts and entities
-- Useful for understanding connections between topics
-
-The LLM decides autonomously when to use each tool based on the query.
-
-### 3. Answer Synthesis
-
-After retrieving context, the agent:
-1. Generates a natural language answer
-2. Extracts citations from tool results
-3. Calculates confidence based on retrieval scores
-4. Returns structured result with metadata
-
-## Advanced Usage
-
-### Custom Model
-
-```typescript
-const agent = createDocsAgent({
-  store,
-  openaiApiKey: process.env.OPENAI_API_KEY!,
-  model: 'gpt-4o', // Use GPT-4 for better quality
-});
-```
-
-### Limiting Context Size
-
-```typescript
-const agent = createDocsAgent({
-  store,
-  openaiApiKey: process.env.OPENAI_API_KEY!,
-  maxContextChars: 8000, // Smaller context window
-});
-```
-
-### Extended Search
-
-```typescript
-const result = await agent.answer({
-  query: 'Explain the architecture',
-  k: 10,         // More chunks per search
-  maxSteps: 5,   // Allow more tool calls (default)
-});
-```
-
-## Error Handling
-
-```typescript
-try {
-  const result = await agent.answer({ query: 'How to install?' });
-  console.log(result.text);
-} catch (error) {
-  if (error.message.includes('API key')) {
-    console.error('OpenAI API key is missing or invalid');
-  } else if (error.message.includes('rate limit')) {
-    console.error('Rate limit exceeded, try again later');
-  } else {
-    console.error('Agent error:', error);
-  }
-}
-```
-
-## Performance Considerations
-
-- **Embeddings**: Created lazily on first `fetch_context` call
-- **Caching**: Embeddings provider is reused across queries
-- **Cost**: ~$0.001-0.01 per query depending on model and context
-- **Latency**: ~1-5 seconds depending on tool usage
+The agent uses a dynamic system prompt that:
+- Provides context about available documentation
+- Lists key concepts from the knowledge graph
+- Defines a researcher workflow with clear tool usage guidelines
+- Encourages iterative investigation and multiple citations
 
 ## Development
 
-### Build
-
 ```bash
+# Build
 pnpm build
-```
 
-### Type Check
-
-```bash
+# Type check
 pnpm typecheck
+
+# Watch mode
+pnpm dev
 ```
 
-## Dependencies
+## Environment Variables
 
-- `ai`: AI SDK for tool-augmented generation
-- `@ai-sdk/openai`: OpenAI provider for AI SDK
-- `zod`: Schema validation for tool parameters
-- `@doc-as-knowledge/core`: Core RAG and graph functionality
+- `OPENAI_API_KEY`: Required for agent and evaluators
+- `SKIP_AGENT_TESTS`: Set to `true` to skip expensive evaluator tests
 
-## License
+## Learn More
 
-MIT
-
-## See Also
-
-- [Main README](../../README.md) - Project overview
-- [MCP Server](../../apps/mcp-server/README.md) - MCP integration
-- [Core Package](../core/README.md) - RAG and graph functionality
-
+- [AI SDK v5 Documentation](https://sdk.vercel.ai/docs)
+- [Building Agents Guide](https://sdk.vercel.ai/docs/agents)
+- [Testing with AI SDK](https://sdk.vercel.ai/docs/ai-sdk-core/testing)

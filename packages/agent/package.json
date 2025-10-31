@@ -12,7 +12,13 @@
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "dev": "tsx watch src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest",
+    "test:watch": "vitest --watch",
+    "test:coverage": "vitest --coverage",
+    "test:agent": "vitest agent",
+    "test:agent:watch": "vitest agent --watch",
+    "test:smoke": "vitest --grep 'Smoke Tests'"
   },
   "dependencies": {
     "@doc-as-knowledge/core": "workspace:*",
@@ -23,7 +29,8 @@
   "devDependencies": {
     "@types/node": "^22.10.6",
     "tsx": "^4.19.2",
-    "typescript": "^5.7.3"
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.7"
   }
 }
 
