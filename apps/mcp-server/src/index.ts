@@ -78,8 +78,8 @@ const TOOLS: Tool[] = [
         },
         maxSteps: {
           type: 'number',
-          description: 'Maximum number of agent steps/tool calls (default: 3)',
-          default: 3,
+          description: 'Maximum number of agent research steps/tool calls (default: 5)',
+          default: 5,
         },
         model: {
           type: 'string',
@@ -198,7 +198,7 @@ async function handleToolCall(name: string, args: any) {
   try {
     switch (name) {
       case 'ask.answer': {
-        const { query, k = 5, maxSteps = 3, model = 'gpt-4o-mini' } = args;
+        const { query, k = 5, maxSteps = 5, model = 'gpt-4o-mini' } = args;
 
         // Validate OpenAI API key
         if (!process.env.OPENAI_API_KEY) {

@@ -1,6 +1,6 @@
 # @doc-as-knowledge/agent
 
-AI SDK v4-powered documentation specialist agent for semantic question answering.
+AI SDK-powered documentation specialist agent for semantic question answering.
 
 ## Overview
 
@@ -14,6 +14,7 @@ This package provides a factory function to create intelligent documentation age
 - **Dynamic System Prompts**: Generated from database metadata
 - **Citation Tracking**: All answers include source citations with scores
 - **Confidence Scoring**: Estimates answer reliability based on retrieval quality
+ - **Researcher Mode**: Multi-turn tool calling (default up to 5 steps) before answering
 
 ## Installation
 
@@ -81,7 +82,7 @@ interface DocsAgentOptions {
 interface AnswerOptions {
   query: string;       // Question to answer
   k?: number;          // Chunks per search (default: 5)
-  maxSteps?: number;   // Max agent steps (default: 3)
+  maxSteps?: number;   // Max agent steps (default: 5)
 }
 ```
 
@@ -166,7 +167,7 @@ const agent = createDocsAgent({
 const result = await agent.answer({
   query: 'Explain the architecture',
   k: 10,         // More chunks per search
-  maxSteps: 5,   // Allow more tool calls
+  maxSteps: 5,   // Allow more tool calls (default)
 });
 ```
 

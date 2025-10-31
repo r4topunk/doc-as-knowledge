@@ -58,7 +58,7 @@ async function main() {
   });
 
   // Test query
-  const testQuery = 'How do I install the v5?';
+  const testQuery = 'What are the types for tools?';
   console.log(`\n💬 Query: "${testQuery}"`);
   console.log('⏳ Waiting for agent response...\n');
 
@@ -66,7 +66,7 @@ async function main() {
   const result = await agent.answer({
     query: testQuery,
     k: 5,
-    maxSteps: 3,
+    maxSteps: 5,
   });
   const elapsed = Date.now() - startTime;
 

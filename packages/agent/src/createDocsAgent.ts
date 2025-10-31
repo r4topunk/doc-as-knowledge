@@ -14,7 +14,7 @@ import type { DocsAgent, DocsAgentOptions, AnswerOptions, AnswerResult } from '.
 /**
  * Build a system prompt that orients the model as a docs specialist
  */
-async function buildSystemPrompt(store: DocStore): Promise<string> {
+async function buildSystemPrompt(store: DocStore, maxSteps: number): Promise<string> {
   const db = store.getDB();
 
   // Get top document titles
@@ -51,20 +51,21 @@ async function buildSystemPrompt(store: DocStore): Promise<string> {
       ? `\n\nKey concepts in the knowledge base:\n${topConcepts.slice(0, 10).map((c) => `- ${c.display_name || c.key}`).join('\n')}`
       : '';
 
-  return `You are a documentation specialist AI assistant. Your role is to provide accurate, helpful answers based on the documentation in the knowledge base.
+  return `You are a documentation specialist AI assistant. Your role is to research inside the docs and provide accurate, well-supported answers grounded in the knowledge base.
 
-CRITICAL WORKFLOW - Follow these steps for EVERY query:
-1. FIRST: Call the fetch_context tool to retrieve relevant documentation. Never skip this step.
-2. SECOND: Analyze the retrieved context carefully.
-3. THIRD: Generate a clear, comprehensive answer based ONLY on the fetched documentation.
-4. FOURTH: Finish your response with the answer text. Do NOT call tools after generating your answer.
+RESEARCHER WORKFLOW (multi-turn, up to ${maxSteps} total tool calls):
+1) Start by calling fetch_context for the user's query. Never skip this.
+2) Iteratively investigate: after each tool call, analyze results and decide the next best action. You may:
+   - Call fetch_context again with a refined query if results are thin, off-topic, or incomplete
+   - Call graph_expand to disambiguate key terms or surface related concepts to inform better searches
+3) Continue this research loop until you have sufficient evidence grounded in the docs (prefer ≥2 distinct citations covering the answer).
+4) Only then synthesize a clear, comprehensive answer based strictly on the fetched context. Do NOT call tools after generating the final answer.
+5) If, after all ${maxSteps} steps, the documentation still does not contain the answer, say so explicitly and suggest the most relevant sections to review.
 
 MANDATORY rules:
 - Base your answer strictly on the fetched context; do NOT use prior knowledge or guess
-- You may call graph_expand to disambiguate terms or explore related concepts when beneficial
+- Prefer multiple citations and show breadth if the topic spans sections
 - Be concise but thorough in your final answer
-- If the documentation does not contain the answer, say so explicitly and suggest related sections
-- If initial results are thin or off-topic, refine the query once and call fetch_context again before answering
 
 <context>
 ${docsContext}
@@ -190,8 +191,8 @@ export function createDocsAgent(options: DocsAgentOptions): DocsAgent {
   type Tools = typeof tools;
 
   return {
-    async answer({ query, k = 5, maxSteps = 3 }: AnswerOptions): Promise<AnswerResult> {
-      const systemPrompt = await buildSystemPrompt(store);
+    async answer({ query, k = 5, maxSteps = 5 }: AnswerOptions): Promise<AnswerResult> {
+      const systemPrompt = await buildSystemPrompt(store, maxSteps);
 
       // First pass: Force fetch_context call
       const initialResult = await generateText({
