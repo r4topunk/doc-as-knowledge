@@ -19,6 +19,18 @@ export interface AnswerResult {
   citations: Citation[];
   used_graph: any[];
   confidence: number;
+  // Tool usage metadata (for debugging/analysis)
+  _toolCalls?: {
+    fetch_context: number;
+    graph_expand: number;
+    fetch_chunks: number;
+    total: number;
+  };
+  _fetch_chunks_details?: Array<{
+    chunk_ids: number[];
+    include_neighbors: boolean;
+    totalFetched: number;
+  }>;
 }
 
 export interface DocsAgent {

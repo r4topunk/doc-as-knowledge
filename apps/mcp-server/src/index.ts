@@ -187,6 +187,38 @@ const TOOLS: Tool[] = [
       },
     },
   },
+  {
+    name: 'chunks.fetch',
+    description:
+      'Fetch specific documentation chunks by their IDs, with optional surrounding context. Use this to explore more content around relevant chunks found in previous searches.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        chunk_ids: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Array of chunk IDs to fetch (from previous search results, max 10)',
+          minItems: 1,
+          maxItems: 10,
+        },
+        include_neighbors: {
+          type: 'boolean',
+          description:
+            'If true, also fetch adjacent chunks (before/after) in the same document for more context (default: false)',
+          default: false,
+        },
+        max_neighbors: {
+          type: 'number',
+          description:
+            'Number of neighboring chunks to fetch before and after each chunk (1-3, default: 1)',
+          default: 1,
+          minimum: 1,
+          maximum: 3,
+        },
+      },
+      required: ['chunk_ids'],
+    },
+  },
 ];
 
 /**
@@ -359,6 +391,107 @@ async function handleToolCall(name: string, args: any) {
             {
               type: 'text',
               text: JSON.stringify({ interactions }, null, 2),
+            },
+          ],
+        };
+      }
+
+      case 'chunks.fetch': {
+        const { chunk_ids, include_neighbors = false, max_neighbors = 1 } = args;
+
+        const db = store.getDB();
+        const fetchedChunks: Array<{
+          chunk_id: number;
+          document_id: number;
+          uri: string;
+          heading_path: string;
+          content: string;
+        }> = [];
+        const seenIds = new Set<number>();
+
+        for (const chunkId of chunk_ids) {
+          // Fetch the main chunk
+          const chunk = db
+            .prepare(
+              `
+            SELECT c.id as chunk_id, c.document_id, c.content, c.heading_path, d.uri
+            FROM chunks c
+            JOIN documents d ON c.document_id = d.id
+            WHERE c.id = ?
+          `,
+            )
+            .get(chunkId) as
+            | {
+                chunk_id: number;
+                document_id: number;
+                uri: string;
+                heading_path: string;
+                content: string;
+              }
+            | undefined;
+
+          if (chunk && !seenIds.has(chunk.chunk_id)) {
+            fetchedChunks.push(chunk);
+            seenIds.add(chunk.chunk_id);
+
+            // Fetch neighbors if requested
+            if (include_neighbors) {
+              // Get chunks before and after in the same document
+              const neighbors = db
+                .prepare(
+                  `
+                SELECT c.id as chunk_id, c.document_id, c.content, c.heading_path, d.uri
+                FROM chunks c
+                JOIN documents d ON c.document_id = d.id
+                WHERE c.document_id = ?
+                  AND c.id BETWEEN ? AND ?
+                  AND c.id != ?
+                ORDER BY c.id
+              `,
+                )
+                .all(
+                  chunk.document_id,
+                  chunkId - max_neighbors,
+                  chunkId + max_neighbors,
+                  chunkId,
+                ) as Array<{
+                chunk_id: number;
+                document_id: number;
+                uri: string;
+                heading_path: string;
+                content: string;
+              }>;
+
+              for (const neighbor of neighbors) {
+                if (!seenIds.has(neighbor.chunk_id)) {
+                  fetchedChunks.push(neighbor);
+                  seenIds.add(neighbor.chunk_id);
+                }
+              }
+            }
+          }
+        }
+
+        // Sort by document_id and chunk_id for better readability
+        fetchedChunks.sort((a, b) => {
+          if (a.document_id !== b.document_id) {
+            return a.document_id - b.document_id;
+          }
+          return a.chunk_id - b.chunk_id;
+        });
+
+        return {
+          content: [
+            {
+              type: 'text',
+              text: JSON.stringify(
+                {
+                  chunks: fetchedChunks,
+                  totalFetched: fetchedChunks.length,
+                },
+                null,
+                2,
+              ),
             },
           ],
         };
